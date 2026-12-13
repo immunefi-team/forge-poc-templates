@@ -90,10 +90,10 @@ contract PoC is Test, Tokens, Log {
      * @param _tokens the list of tokens to snapshot the balance of
      */
     modifier snapshot(address _user, IERC20[] memory _tokens) {
-        snapshotAndPrint(_user, _tokens);
+        uint256 startIndex = snapshotAndPrint(_user, _tokens);
         _;
         snapshotAndPrint(_user, _tokens);
-        printProfit(address(_user));
+        printProfit(_user, startIndex);
     }
 
     /**
@@ -151,24 +151,25 @@ contract PoC is Test, Tokens, Log {
     /**
      * @notice prints the profit of the user for the specified tokens
      * @param _user the user to print the profit of
+     * @param _startIndex the index of the balance snapshot to use as the starting point
      */
-    function printProfit(address _user) public view {
+    function printProfit(address _user, uint256 _startIndex) public view {
         string memory resolvedAddress = _resolveAddress(_user);
         _log("~~~ Profit for [%s]", resolvedAddress);
         _log("-----------------------------------------------------------------------------------------");
         _log("             Token address                    |       Symbol  |       Profit");
         _log("-----------------------------------------------------------------------------------------");
-        for (uint256 j = 0; j < tokensBalance[_user][0].length; j++) {
+        for (uint256 j = 0; j < tokensBalance[_user][_startIndex].length; j++) {
             int256 profit = tokensBalance[_user][tokensBalance[_user].length - 1][j].amount
-                - int256(tokensBalance[_user][0][j].amount);
+                - int256(tokensBalance[_user][_startIndex][j].amount);
 
             // Convert to absolute value
             uint256 abs_profit = profit < 0 ? uint256(-profit) : uint256(profit);
             string memory sign = profit < 0 ? "-" : "";
 
             // Normalize to token decimals
-            uint256 d = tokensBalance[_user][0][j].token != IERC20(address(0x0))
-                ? tokensBalance[_user][0][j].token.decimals()
+            uint256 d = tokensBalance[_user][_startIndex][j].token != IERC20(address(0x0))
+                ? tokensBalance[_user][_startIndex][j].token.decimals()
                 : 18;
             uint256 integer_part = abs_profit / (10 ** d);
             string memory fractional_part_string;
@@ -185,14 +186,14 @@ contract PoC is Test, Tokens, Log {
             }
 
             // Get token symbol
-            string memory symbol = tokensBalance[_user][0][j].token != IERC20(address(0x0))
-                ? tokensBalance[_user][0][j].token.symbol()
+            string memory symbol = tokensBalance[_user][_startIndex][j].token != IERC20(address(0x0))
+                ? tokensBalance[_user][_startIndex][j].token.symbol()
                 : "NATIVE";
 
             // Generate template string
             string memory template = string.concat("%s\t|\t", symbol, "\t|\t", sign, "%s.%s");
 
-            _log(template, address(tokensBalance[_user][0][j].token), integer_part, fractional_part_string);
+            _log(template, address(tokensBalance[_user][_startIndex][j].token), integer_part, fractional_part_string);
         }
         _log();
     }
